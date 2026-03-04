@@ -1,0 +1,184 @@
+/**
+ * ============================================================
+ *  Cafetería ITSCO — Servidor Node.js para PWA
+ *  Compatible con: Heroku, Railway, Render, VPS, localhost
+ * ============================================================
+ */
+
+const http  = require('http');
+const fs    = require('fs');
+const path  = require('path');
+const zlib  = require('zlib');
+
+const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || '0.0.0.0';
+
+// ─── MIME TYPES ───────────────────────────────────────────────
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css':  'text/css; charset=utf-8',
+  '.js':   'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png':  'image/png',
+  '.jpg':  'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg':  'image/svg+xml',
+  '.ico':  'image/x-icon',
+  '.webp': 'image/webp',
+  '.woff': 'font/woff',
+  '.woff2':'font/woff2',
+  '.webmanifest': 'application/manifest+json',
+};
+
+// ─── COMPRESSIBLE TYPES ───────────────────────────────────────
+const COMPRESSIBLE = new Set([
+  'text/html', 'text/css', 'application/javascript',
+  'application/json', 'image/svg+xml', 'application/manifest+json'
+]);
+
+// ─── CACHE DURATIONS ─────────────────────────────────────────
+function getCacheControl(ext) {
+  if (ext === '.html')   return 'no-cache, must-revalidate';
+  if (ext === '.json')   return 'no-cache, must-revalidate';
+  if (ext === '.js' || ext === '.css') return 'public, max-age=86400'; // 1 day
+  if (['.png','.jpg','.jpeg','.webp','.ico','.woff','.woff2'].includes(ext))
+    return 'public, max-age=604800'; // 7 days
+  return 'no-cache';
+}
+
+// ─── SECURITY HEADERS ─────────────────────────────────────────
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options':  'nosniff',
+  'X-Frame-Options':         'SAMEORIGIN',
+  'X-XSS-Protection':        '1; mode=block',
+  'Referrer-Policy':         'strict-origin-when-cross-origin',
+  'Permissions-Policy':      'camera=(), microphone=(), geolocation=(self)',
+};
+
+// ─── LOGGER ──────────────────────────────────────────────────
+function log(status, url, size) {
+  const time = new Date().toLocaleTimeString('es-MX');
+  const color = status < 300 ? '\x1b[32m' : status < 400 ? '\x1b[33m' : '\x1b[31m';
+  const sizeStr = size ? ` (${(size/1024).toFixed(1)}kb)` : '';
+  console.log(`${color}[${time}] ${status}\x1b[0m ${url}${sizeStr}`);
+}
+
+// ─── SERVE FILE ──────────────────────────────────────────────
+function serveFile(req, res, filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+  const contentType = MIME[ext] || 'application/octet-stream';
+  const baseType = contentType.split(';')[0].trim();
+
+  fs.stat(filePath, (statErr, stats) => {
+    if (statErr) {
+      // Fallback to index.html for SPA routing
+      const indexPath = path.join(__dirname, 'index.html');
+      return serveFile(req, res, indexPath);
+    }
+
+    // ETag based on mtime
+    const etag = `"${stats.mtimeMs.toString(16)}-${stats.size.toString(16)}"`;
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304);
+      log(304, req.url);
+      return res.end();
+    }
+
+    const headers = {
+      'Content-Type': contentType,
+      'Cache-Control': getCacheControl(ext),
+      'ETag': etag,
+      'Last-Modified': stats.mtime.toUTCString(),
+      ...SECURITY_HEADERS,
+    };
+
+    // PWA-specific headers
+    if (ext === '.html') {
+      headers['Service-Worker-Allowed'] = '/';
+    }
+
+    // Gzip compression
+    const acceptEncoding = req.headers['accept-encoding'] || '';
+    const canCompress = COMPRESSIBLE.has(baseType) && acceptEncoding.includes('gzip') && stats.size > 1024;
+
+    if (canCompress) {
+      headers['Content-Encoding'] = 'gzip';
+      headers['Vary'] = 'Accept-Encoding';
+      res.writeHead(200, headers);
+      const stream = fs.createReadStream(filePath).pipe(zlib.createGzip());
+      stream.pipe(res);
+      log(200, req.url, stats.size);
+    } else {
+      headers['Content-Length'] = stats.size;
+      res.writeHead(200, headers);
+      fs.createReadStream(filePath).pipe(res);
+      log(200, req.url, stats.size);
+    }
+  });
+}
+
+// ─── REQUEST HANDLER ─────────────────────────────────────────
+const server = http.createServer((req, res) => {
+  // Only allow GET and HEAD
+  if (!['GET', 'HEAD'].includes(req.method)) {
+    res.writeHead(405, { 'Content-Type': 'text/plain', 'Allow': 'GET, HEAD' });
+    return res.end('Method Not Allowed');
+  }
+
+  // Parse URL safely
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent(new URL(req.url, `http://localhost`).pathname);
+  } catch {
+    res.writeHead(400);
+    return res.end('Bad Request');
+  }
+
+  // Prevent directory traversal
+  const safePath = path.normalize(urlPath).replace(/^(\.\.[\/\\])+/, '');
+  let filePath = path.join(__dirname, safePath === '/' ? 'index.html' : safePath);
+
+  // If no extension, serve index.html (SPA routing)
+  if (!path.extname(filePath)) {
+    filePath = path.join(__dirname, 'index.html');
+  }
+
+  // HEAD request: just headers, no body
+  if (req.method === 'HEAD') {
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath)] || 'text/html' });
+    return res.end();
+  }
+
+  serveFile(req, res, filePath);
+});
+
+// ─── ERROR HANDLING ───────────────────────────────────────────
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\n❌ El puerto ${PORT} ya está en uso. Prueba: PORT=3001 node server.js\n`);
+  } else {
+    console.error('Error del servidor:', err);
+  }
+  process.exit(1);
+});
+
+// ─── GRACEFUL SHUTDOWN ────────────────────────────────────────
+process.on('SIGTERM', () => {
+  console.log('\n👋 Cerrando servidor...');
+  server.close(() => process.exit(0));
+});
+process.on('SIGINT', () => {
+  console.log('\n👋 Servidor detenido.');
+  server.close(() => process.exit(0));
+});
+
+// ─── START ───────────────────────────────────────────────────
+server.listen(PORT, HOST, () => {
+  console.log('\n╔══════════════════════════════════════════╗');
+  console.log('║   🍽️  Cafetería ITSCO — Servidor PWA     ║');
+  console.log('╠══════════════════════════════════════════╣');
+  console.log(`║  🌐 Local:  http://localhost:${PORT}          ║`);
+  console.log(`║  📱 Red:    http://<tu-IP>:${PORT}            ║`);
+  console.log('║  ✅ PWA lista para instalar en móvil     ║');
+  console.log('╚══════════════════════════════════════════╝\n');
+});

@@ -1,0 +1,159 @@
+# 🍽️ Cafetería ITSCO — PWA (App Móvil)
+
+App web progresiva (PWA) para la cafetería del Instituto Tecnológico Superior de Cosamaloapan.
+**Se instala como app nativa en Android e iOS directamente desde el navegador.**
+
+---
+
+## 📱 ¿Qué es una PWA?
+
+Una **Progressive Web App** funciona como una app normal del teléfono pero se instala directamente desde el navegador, sin necesidad de App Store ni Google Play. Incluye:
+
+- ✅ Ícono en la pantalla de inicio
+- ✅ Pantalla de carga propia
+- ✅ Funciona sin internet (modo offline)
+- ✅ Pantalla completa sin barra del navegador
+- ✅ Más rápida al estar en caché
+
+---
+
+## 🚀 Cómo ejecutar
+
+```bash
+node server.js
+```
+
+Abre en navegador: **http://localhost:3000**
+
+Para que los compañeros en la misma red puedan usarla:
+```bash
+# Busca tu IP local
+ipconfig   # Windows
+ifconfig   # Mac/Linux
+
+# Luego comparte: http://192.168.x.x:3000
+```
+
+---
+
+## 📲 Cómo instalar en el celular
+
+### Android (Chrome)
+1. Abre la URL de tu servidor en Chrome
+2. Aparecerá automáticamente un banner "Instalar Cafetería ITSCO"
+3. Toca **Instalar** → ¡listo!
+
+### iOS (Safari)
+1. Abre la URL en **Safari** (importante: no Chrome en iPhone)
+2. Toca el botón de compartir (cuadrado con flecha ↑)
+3. Selecciona **"Agregar a pantalla de inicio"**
+4. Confirma → ¡listo!
+
+---
+
+## 👤 Usuarios de prueba
+
+| Rol     | Usuario   | Contraseña |
+|---------|-----------|------------|
+| Alumno  | alumno    | 1234       |
+| Alumno  | 21SC1234  | 1234       |
+| Maestro | maestro   | 1234       |
+| Maestro | DOC001    | 1234       |
+| Admin   | admin     | admin123   |
+
+---
+
+## ✨ Funcionalidades
+
+### 👨‍🎓 Alumno
+- Ver menú con categorías y búsqueda
+- Agregar al carrito y hacer pedidos
+- Elegir forma de pago (Efectivo, Tarjeta, Transferencia, Saldo ITSCO)
+- Ver historial de pedidos
+- Consultar saldo ITSCO
+
+### 👩‍🏫 Maestro
+- Todo lo del alumno
+- **10% de descuento** automático en pedidos
+
+### 🛡️ Administrador
+- Dashboard con estadísticas en tiempo real
+- Gestionar pedidos (cambiar estado)
+- Agregar/editar platillos al menú
+- Recargar saldo a usuarios
+- Gráficos de ventas por categoría
+
+---
+
+## 🌐 Despliegue en la nube (para acceso desde cualquier lugar)
+
+### Railway (recomendado, gratis)
+1. Crea cuenta en [railway.app](https://railway.app)
+2. Nuevo proyecto → "Deploy from GitHub"
+3. Sube los archivos a GitHub primero
+4. Railway detecta automáticamente Node.js
+5. Tu URL pública: `https://cafeteria-itsco.up.railway.app`
+
+### Render (también gratis)
+1. Crea cuenta en [render.com](https://render.com)
+2. New → Web Service → conecta tu GitHub
+3. Build Command: *(vacío)*
+4. Start Command: `node server.js`
+
+### Heroku
+```bash
+heroku create cafeteria-itsco
+git add . && git commit -m "PWA"
+git push heroku main
+```
+
+### VPS (Ubuntu/Debian)
+```bash
+# Instalar Node.js
+curl -fsSL https://deb.nodesource.com/setup_18.x | sudo -E bash -
+sudo apt install -y nodejs
+
+# Subir archivos
+scp -r cafeteria-itsco-pwa/ usuario@tuservidor:/var/www/
+
+# Instalar PM2
+npm install -g pm2
+cd /var/www/cafeteria-itsco-pwa
+pm2 start server.js --name cafeteria-itsco
+pm2 save && pm2 startup
+
+# Para acceso con dominio real (ngrok temporal)
+npx ngrok http 3000
+```
+
+---
+
+## 📁 Estructura de archivos
+
+```
+cafeteria-itsco-pwa/
+├── index.html      ← HTML con soporte PWA
+├── styles.css      ← Estilos + mejoras móvil
+├── app.js          ← Lógica completa
+├── server.js       ← Servidor con compresión y caché
+├── sw.js           ← Service Worker (offline)
+├── manifest.json   ← Configuración PWA
+├── icon-192.png    ← Ícono app (pequeño)
+├── icon-512.png    ← Ícono app (grande)
+├── package.json    ← Configuración Node.js
+└── README.md       ← Este archivo
+```
+
+---
+
+## ⚡ Mejoras incluidas en esta versión
+
+- Service Worker para caché offline
+- Íconos de app para Android e iOS
+- Splash screen de carga
+- Banner automático de instalación
+- Compresión gzip en el servidor
+- Headers de seguridad
+- Soporte de notch/safe-areas en iPhone
+- Gestos táctiles optimizados
+- Prevención de zoom en iOS al enfocar inputs

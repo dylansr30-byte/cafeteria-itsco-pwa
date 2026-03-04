@@ -1,0 +1,521 @@
+// ===== DATOS =====
+const USERS = {
+  'alumno':   { pass: '1234',     role: 'alumno',   name: 'Carlos Hernández', control: '21SC1234', balance: 150.00 },
+  '21SC1234': { pass: '1234',     role: 'alumno',   name: 'Carlos Hernández', control: '21SC1234', balance: 150.00 },
+  'maestro':  { pass: '1234',     role: 'maestro',  name: 'Prof. Ana López',  control: 'DOC001',   balance: 300.00 },
+  'DOC001':   { pass: '1234',     role: 'maestro',  name: 'Prof. Ana López',  control: 'DOC001',   balance: 300.00 },
+  'admin':    { pass: 'admin123', role: 'admin',    name: 'Administrador',    control: 'ADMIN',    balance: 0 }
+};
+const DEMO_HINTS = {
+  alumno:  'Demo → <b>alumno</b> / <b>1234</b>',
+  maestro: 'Demo → <b>maestro</b> / <b>1234</b>',
+  admin:   'Demo → <b>admin</b> / <b>admin123</b>'
+};
+const ROLE_LABELS = {
+  alumno:  { icon:'fa-user-graduate',      label:'Portal Alumno',       badge:'background:rgba(33,150,243,0.15);color:#42a5f5' },
+  maestro: { icon:'fa-chalkboard-teacher', label:'Portal Maestro',      badge:'background:rgba(76,175,80,0.15);color:#66bb6a'  },
+  admin:   { icon:'fa-user-shield',        label:'Panel Administrador', badge:'background:rgba(255,107,53,0.15);color:#ff6b35' }
+};
+const MENU_DATA = [
+  {id:1,  name:'Quesadillas',     emoji:'🫓',desc:'Tortillas de maíz con queso Oaxaca',         price:25,cat:'Desayunos',badge:'Popular'},
+  {id:2,  name:'Huevos al Gusto', emoji:'🍳',desc:'Estrellados, revueltos o a la mexicana',     price:30,cat:'Desayunos'},
+  {id:3,  name:'Hotcakes',        emoji:'🥞',desc:'3 piezas con miel y mantequilla',             price:28,cat:'Desayunos',badge:'Nuevo'},
+  {id:4,  name:'Molletes',        emoji:'🥖',desc:'Pan bolillo con frijoles y queso',            price:22,cat:'Desayunos'},
+  {id:5,  name:'Licuado',         emoji:'🥤',desc:'Fresa, plátano o mango con leche',           price:18,cat:'Desayunos'},
+  {id:6,  name:'Arroz con Pollo', emoji:'🍗',desc:'Arroz rojo, pollo asado y ensalada',         price:45,cat:'Comidas',badge:'Especial'},
+  {id:7,  name:'Sopa de Fideos',  emoji:'🍜',desc:'Caldo de pollo con fideo y hierbabuena',     price:30,cat:'Comidas'},
+  {id:8,  name:'Bistec con Papas',emoji:'🥩',desc:'Bistec a la plancha con papas fritas',       price:55,cat:'Comidas'},
+  {id:9,  name:'Enchiladas',      emoji:'🫔',desc:'3 enchiladas verdes o rojas con crema',      price:40,cat:'Comidas'},
+  {id:10, name:'Pozole',          emoji:'🍲',desc:'Caldo de maíz cacahuazintle con carne',      price:35,cat:'Comidas',badge:'Del día'},
+  {id:11, name:'Chiles Rellenos', emoji:'🌶️',desc:'Chile poblano relleno de queso y jitomate', price:50,cat:'Comidas'},
+  {id:12, name:'Agua Fresca',     emoji:'🧃',desc:'Jamaica, horchata o tamarindo',              price:12,cat:'Bebidas'},
+  {id:13, name:'Café de Olla',    emoji:'☕',desc:'Café negro con canela al gusto',             price:15,cat:'Bebidas',badge:'Popular'},
+  {id:14, name:'Jugo Natural',    emoji:'🍊',desc:'Naranja, zanahoria o betabel',               price:18,cat:'Bebidas'},
+  {id:15, name:'Refresco',        emoji:'🥤',desc:'Coca, Sprite, Fanta o Manzanita',            price:15,cat:'Bebidas'},
+  {id:16, name:'Té Helado',       emoji:'🧋',desc:'Limón, durazno o maracuyá',                 price:20,cat:'Bebidas',badge:'Nuevo'},
+  {id:17, name:'Torta',           emoji:'🥪',desc:'Telera con jamón, queso y aguacate',         price:30,cat:'Snacks'},
+  {id:18, name:'Tostadas',        emoji:'🫓',desc:'2 tostadas con frijoles y salsa',            price:18,cat:'Snacks'},
+  {id:19, name:'Sándwich',        emoji:'🥙',desc:'Pan blanco o integral con atún o pollo',     price:25,cat:'Snacks'},
+  {id:20, name:'Elote Asado',     emoji:'🌽',desc:'Elote con crema, chile y queso',             price:20,cat:'Snacks'},
+  {id:21, name:'Gelatina',        emoji:'🟥',desc:'De sabores variados con crema',              price:12,cat:'Postres'},
+  {id:22, name:'Pastel del Día',  emoji:'🎂',desc:'Rebanada de pastel variado',                 price:20,cat:'Postres',badge:'Hoy'},
+  {id:23, name:'Paleta de Hielo', emoji:'🍡',desc:'Sabores variados artesanales',               price:15,cat:'Postres'},
+];
+const SPECIALS_IDS = [1,6,13,10,3];
+
+// ===== STATE =====
+let currentUser  = null;
+let selectedRole = 'alumno';
+let cart         = [];
+let orders       = [];
+let menuItems    = [...MENU_DATA];
+let currentCat   = 'Todos';
+let balances     = {};
+let saldoHistory = [];
+let paymentsLog  = [];
+let orderCounter = 1001;
+
+// ===== LOGIN PORTALS =====
+function showPortals() {
+  document.getElementById('loginPortals').style.display = 'flex';
+  document.getElementById('loginForm').style.display    = 'none';
+}
+function showLoginForm(role) {
+  selectedRole = role;
+  const rl = ROLE_LABELS[role];
+  const badge = document.getElementById('loginRoleBadge');
+  badge.innerHTML = `<i class="fas ${rl.icon}"></i> ${rl.label}`;
+  badge.style.cssText = `display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:20px;font-size:0.8rem;font-weight:700;margin-bottom:14px;${rl.badge}`;
+  document.getElementById('loginUserLabel').textContent =
+    role==='alumno' ? 'Número de Control' : role==='maestro' ? 'Clave Docente' : 'Usuario Administrador';
+  document.getElementById('loginUser').placeholder =
+    role==='alumno' ? 'Ej. 21SC1234' : role==='maestro' ? 'Ej. DOC001' : 'admin';
+  document.getElementById('demoHint').innerHTML = DEMO_HINTS[role];
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginPortals').style.display = 'none';
+  document.getElementById('loginForm').style.display    = 'block';
+}
+function doLogin() {
+  const user  = document.getElementById('loginUser').value.trim();
+  const pass  = document.getElementById('loginPass').value.trim();
+  const found = USERS[user];
+  if (!found || found.pass !== pass) { showLoginError('⚠️ Usuario o contraseña incorrectos.'); return; }
+  if (found.role !== selectedRole)   { showLoginError(`⚠️ Este usuario no corresponde al portal de "${selectedRole}".`); return; }
+  currentUser = found;
+  if (!balances[currentUser.control]) balances[currentUser.control] = currentUser.balance;
+  launchApp();
+}
+function showLoginError(msg) {
+  let err = document.getElementById('loginError');
+  if (!err) {
+    err = document.createElement('div');
+    err.id = 'loginError';
+    err.style.cssText = 'background:rgba(244,67,54,0.12);border:1px solid rgba(244,67,54,0.3);border-radius:8px;padding:8px 12px;font-size:0.8rem;color:#ef5350;margin-bottom:14px;';
+    const btn = document.querySelector('.btn-login');
+    document.getElementById('loginForm').insertBefore(err, btn);
+  }
+  err.textContent = msg;
+  setTimeout(() => { if(err.parentNode) err.remove(); }, 3500);
+}
+function doLogout() {
+  currentUser = null; cart = [];
+  document.getElementById('appScreen').classList.remove('active');
+  document.getElementById('loginScreen').classList.add('active');
+  showPortals();
+}
+
+// ===== LAUNCH =====
+function launchApp() {
+  document.getElementById('loginScreen').classList.remove('active');
+  document.getElementById('appScreen').classList.add('active');
+  setupSidebar(); setupHero(); renderSpecials(); renderMenu(); updateCartBadge(); startClock();
+  if (currentUser.role === 'admin') {
+    showSection('admin');
+    renderAdminOrders(); renderMenuAdminList(); renderBalanceList(); renderChartBars(); renderChartPayments();
+  } else {
+    updateSaldo(); showSection('inicio');
+  }
+}
+
+// ===== CLOCK =====
+function startClock() {
+  const el = document.getElementById('timeDisplay');
+  const upd = () => { el.textContent = new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}); };
+  upd(); setInterval(upd,10000);
+}
+
+// ===== SIDEBAR =====
+function setupSidebar() {
+  document.getElementById('sidebarName').textContent = currentUser.name;
+  document.getElementById('sidebarRole').textContent = currentUser.role.charAt(0).toUpperCase()+currentUser.role.slice(1);
+  const icons = {alumno:'fa-user-graduate',maestro:'fa-chalkboard-teacher',admin:'fa-user-shield'};
+  document.getElementById('sidebarIcon').className = `fas ${icons[currentUser.role]}`;
+  document.getElementById('sidebarNav').innerHTML = buildNavItems().map(item => {
+    if (item.section) return `<div class="nav-section">${item.section}</div>`;
+    return `<div class="nav-item" data-sec="${item.id}" onclick="showSection('${item.id}')"><i class="fas ${item.icon}"></i><span>${item.label}</span></div>`;
+  }).join('');
+  document.getElementById('cartBtn').style.display = currentUser.role==='admin' ? 'none' : '';
+}
+function buildNavItems() {
+  if (currentUser.role === 'admin') return [
+    {id:'admin',   icon:'fa-chart-line',    label:'Dashboard & Pedidos'},
+    {section:'Sistema'},
+    {id:'galeria', icon:'fa-images',         label:'Galería'},
+    {id:'contacto',icon:'fa-map-marker-alt', label:'Contacto'},
+  ];
+  return [
+    {id:'inicio',  icon:'fa-home',           label:'Inicio'},
+    {id:'menu',    icon:'fa-utensils',        label:'Menú'},
+    {id:'carrito', icon:'fa-shopping-basket', label:'Carrito'},
+    {section:'Mi Cuenta'},
+    {id:'pedidos', icon:'fa-receipt',         label:'Mis Pedidos'},
+    {id:'saldo',   icon:'fa-wallet',          label:'Mi Saldo'},
+    {section:'Más'},
+    {id:'galeria', icon:'fa-images',          label:'Galería'},
+    {id:'contacto',icon:'fa-map-marker-alt',  label:'Contacto'},
+  ];
+}
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('overlay').classList.toggle('show'); }
+function closeSidebar()  { document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('show'); }
+
+// ===== SECTIONS =====
+function showSection(id) {
+  document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+  const sec = document.getElementById(`sec-${id}`);
+  if (sec) sec.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.sec===id));
+  closeSidebar(); window.scrollTo({top:0,behavior:'smooth'});
+  if (id==='carrito') renderCart();
+  if (id==='pedidos') renderOrders();
+  if (id==='saldo')   updateSaldo();
+  if (id==='admin')   { renderAdminOrders(); renderMenuAdminList(); renderBalanceList(); renderChartBars(); renderChartPayments(); renderTopItems(); updateAdminStats(); }
+}
+
+// ===== ADMIN TABS =====
+function switchAdminTab(tab) {
+  const ids = ['pedidos-admin','menu-admin','pagos-admin','reportes-admin'];
+  document.querySelectorAll('.admin-tab').forEach((b,i) => b.classList.toggle('active', ids[i]===tab));
+  document.querySelectorAll('.admin-tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  if (tab==='reportes-admin') { renderChartBars(); renderChartPayments(); renderTopItems(); }
+  if (tab==='menu-admin')     renderMenuAdminList();
+  if (tab==='pagos-admin')    { renderBalanceList(); renderPaymentsHistory(); }
+}
+
+// ===== HERO =====
+function setupHero() {
+  if (currentUser.role==='admin') return;
+  const h = new Date().getHours();
+  document.getElementById('heroGreeting').textContent = h<12?'¡Buenos días!':h<18?'¡Buenas tardes!':'¡Buenas noches!';
+  document.getElementById('heroName').textContent     = `Bienvenido, ${currentUser.name.split(' ')[0]}`;
+}
+
+// ===== SPECIALS =====
+function renderSpecials() {
+  const grid = document.getElementById('specialsGrid'); if(!grid) return;
+  grid.innerHTML = SPECIALS_IDS.map(id=>menuItems.find(m=>m.id===id)).filter(Boolean).map(item=>`
+    <div class="special-card" onclick="addToCart(${item.id})">
+      <div class="special-emoji">${item.emoji}</div>
+      <div class="special-name">${item.name}</div>
+      <div class="special-price">$${item.price.toFixed(2)}</div>
+      ${item.badge?`<span class="special-badge">${item.badge}`:''}
+    </div>`).join('');
+}
+
+// ===== MENU =====
+function renderMenu() {
+  const cats = ['Todos',...new Set(menuItems.map(m=>m.cat))];
+  document.getElementById('categoryTabs').innerHTML = cats.map(c=>`<button class="cat-tab ${c===currentCat?'active':''}" onclick="filterByCat('${c}')">${c}</button>`).join('');
+  const search = (document.getElementById('menuSearch')?.value||'').toLowerCase();
+  const filtered = menuItems.filter(m=>(currentCat==='Todos'||m.cat===currentCat)&&(m.name.toLowerCase().includes(search)||m.desc.toLowerCase().includes(search)));
+  document.getElementById('menuGrid').innerHTML = filtered.length
+    ? filtered.map(item=>`
+      <div class="menu-item" onclick="addToCart(${item.id})">
+        ${item.badge?`<span class="item-badge">${item.badge}</span>`:''}
+        <span class="item-emoji">${item.emoji}</span>
+        <div class="item-name">${item.name}</div>
+        <div class="item-desc">${item.desc}</div>
+        <div class="item-footer">
+          <span class="item-price">$${item.price.toFixed(2)}</span>
+          <button class="btn-add"><i class="fas fa-plus"></i></button>
+        </div>
+      </div>`).join('')
+    : '<p style="color:var(--muted);grid-column:1/-1;text-align:center;padding:40px">No se encontraron platillos</p>';
+}
+function filterByCat(cat) { currentCat=cat; renderMenu(); }
+function filterMenu()     { renderMenu(); }
+
+// ===== CART =====
+function addToCart(id) {
+  if (currentUser.role==='admin') return;
+  const item = menuItems.find(m=>m.id===id); if(!item) return;
+  const ex = cart.find(c=>c.id===id);
+  if(ex) ex.qty++; else cart.push({...item,qty:1});
+  updateCartBadge(); showToast(`${item.emoji} ${item.name} agregado`);
+}
+function updateCartBadge() { document.getElementById('cartBadge').textContent = cart.reduce((s,c)=>s+c.qty,0); }
+function renderCart() {
+  const el = document.getElementById('cartItems');
+  el.innerHTML = cart.length ? cart.map(item=>`
+    <div class="cart-item-row">
+      <span class="ci-emoji">${item.emoji}</span>
+      <div class="ci-info"><div class="ci-name">${item.name}</div><div class="ci-price">$${item.price.toFixed(2)}</div></div>
+      <div class="ci-qty">
+        <button class="qty-btn" onclick="changeQty(${item.id},-1)"><i class="fas fa-minus"></i></button>
+        <span class="qty-num">${item.qty}</span>
+        <button class="qty-btn" onclick="changeQty(${item.id},1)"><i class="fas fa-plus"></i></button>
+      </div>
+      <span class="ci-total">$${(item.price*item.qty).toFixed(2)}</span>
+      <button class="btn-remove" onclick="removeFromCart(${item.id})"><i class="fas fa-trash"></i></button>
+    </div>`).join('')
+    : '<div class="empty-state"><i class="fas fa-basket-shopping"></i><p>Tu carrito está vacío</p></div>';
+  const sub  = cart.reduce((s,c)=>s+c.price*c.qty,0);
+  const disc = currentUser.role==='maestro' ? sub*0.1 : 0;
+  document.getElementById('summSubtotal').textContent = `$${sub.toFixed(2)}`;
+  document.getElementById('summDesc').textContent     = `-$${disc.toFixed(2)}`;
+  document.getElementById('summTotal').textContent    = `$${(sub-disc).toFixed(2)}`;
+}
+function changeQty(id,delta) {
+  const item = cart.find(c=>c.id===id); if(!item) return;
+  item.qty += delta;
+  if(item.qty<=0) removeFromCart(id); else { updateCartBadge(); renderCart(); }
+}
+function removeFromCart(id) { cart=cart.filter(c=>c.id!==id); updateCartBadge(); renderCart(); }
+
+// ===== ORDER =====
+function placeOrder() {
+  if(!cart.length) { alert('Tu carrito está vacío'); return; }
+  const payment = document.querySelector('input[name="payment"]:checked')?.value||'efectivo';
+  const sub     = cart.reduce((s,c)=>s+c.price*c.qty,0);
+  const disc    = currentUser.role==='maestro' ? sub*0.1 : 0;
+  const total   = sub-disc;
+  if (payment==='saldo') {
+    const bal = balances[currentUser.control]||0;
+    if(bal<total){ alert(`Saldo insuficiente. Tu saldo: $${bal.toFixed(2)}`); return; }
+    balances[currentUser.control] -= total;
+    saldoHistory.unshift({desc:`Pedido #${orderCounter}`,amount:-total,date:new Date(),control:currentUser.control});
+  }
+  const orderId = orderCounter++;
+  const order = {id:orderId,user:currentUser.name,control:currentUser.control,role:currentUser.role,
+    items:[...cart],total,payment,discount:disc,notes:document.getElementById('orderNotes')?.value||'',status:'pending',date:new Date()};
+  orders.unshift(order);
+  paymentsLog.unshift({user:currentUser.name,control:currentUser.control,method:payment,amount:total,date:new Date()});
+  cart=[]; updateCartBadge();
+  if(document.getElementById('orderNotes')) document.getElementById('orderNotes').value='';
+  document.getElementById('modalMsg').innerHTML = `Tu pedido ha sido recibido. Tiempo estimado: <b>10-15 minutos</b>.<br><small>Pago: ${formatPayment(payment)}</small>`;
+  document.getElementById('modalOrderNum').textContent = `#${orderId}`;
+  document.getElementById('successModal').classList.add('show');
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function formatPayment(p) { return {efectivo:'Efectivo 💵',tarjeta:'Tarjeta 💳',transferencia:'Transferencia 📱',saldo:'Saldo ITSCO 💛'}[p]||p; }
+function closeModal() {
+  document.getElementById('successModal').classList.remove('show');
+  document.getElementById('modalOverlay').classList.remove('show');
+  showSection('pedidos');
+}
+
+// ===== MY ORDERS =====
+function renderOrders() {
+  const mine = orders.filter(o=>o.control===currentUser.control);
+  const el = document.getElementById('ordersList');
+  el.innerHTML = mine.length ? mine.map(o=>`
+    <div class="order-card">
+      <div class="order-header"><span class="order-num">Pedido #${o.id}</span><span class="order-status ${statusClass(o.status)}">${statusLabel(o.status)}</span></div>
+      <div class="order-items">${o.items.map(i=>`${i.emoji} ${i.name} ×${i.qty}`).join(' · ')}</div>
+      <div class="order-footer"><span class="order-total">$${o.total.toFixed(2)}</span><span class="order-payment">${formatPayment(o.payment)}</span><span class="order-date">${formatDate(o.date)}</span></div>
+    </div>`).join('')
+    : '<div class="empty-state"><i class="fas fa-receipt"></i><p>No tienes pedidos aún</p></div>';
+}
+function statusClass(s) { return {pending:'status-pending',ready:'status-ready',delivered:'status-delivered'}[s]||'status-pending'; }
+function statusLabel(s) { return {pending:'⏳ En preparación',ready:'✅ Listo para recoger',delivered:'📦 Entregado'}[s]||s; }
+function formatDate(d)  { return new Date(d).toLocaleString('es-MX',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short'}); }
+
+// ===== SALDO =====
+function updateSaldo() {
+  if(currentUser.role==='admin') return;
+  const bal = balances[currentUser.control]||0;
+  document.getElementById('saldoAmount').textContent = `$${bal.toFixed(2)}`;
+  document.getElementById('saldoUser').textContent   = `${currentUser.name} · ${currentUser.control}`;
+  const mine = saldoHistory.filter(m=>m.control===currentUser.control);
+  document.getElementById('saldoHistory').innerHTML = mine.length
+    ? mine.map(m=>`
+      <div class="saldo-mov">
+        <span>${m.amount>0?'💰':'🛒'} ${m.desc}</span>
+        <div style="text-align:right">
+          <span class="${m.amount>0?'saldo-mov-pos':'saldo-mov-neg'}">${m.amount>0?'+':''}$${Math.abs(m.amount).toFixed(2)}</span>
+          <div class="saldo-mov-desc">${formatDate(m.date)}</div>
+        </div>
+      </div>`).join('')
+    : '<div class="empty-state"><i class="fas fa-history"></i><p>Sin movimientos aún</p></div>';
+}
+
+// ===== ADMIN: STATS =====
+function updateAdminStats() {
+  document.getElementById('adminOrdersToday').textContent = orders.length;
+  document.getElementById('adminRevenue').textContent     = `$${orders.reduce((s,o)=>s+o.total,0).toFixed(0)}`;
+  document.getElementById('adminUsers').textContent       = new Set(orders.map(o=>o.control)).size;
+  document.getElementById('adminMenuCount').textContent   = menuItems.length;
+}
+
+// ===== ADMIN: ORDERS =====
+function renderAdminOrders() {
+  updateAdminStats();
+  const el = document.getElementById('adminOrders'); if(!el) return;
+  const fSt = document.getElementById('filterStatus')?.value||'';
+  const fRl = document.getElementById('filterRole')?.value||'';
+  let list = [...orders];
+  if(fSt) list=list.filter(o=>o.status===fSt);
+  if(fRl) list=list.filter(o=>o.role===fRl);
+  el.innerHTML = list.length ? list.map(o=>`
+    <div class="admin-order-card">
+      <div class="aoc-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="aoc-id">#${o.id}</span>
+          <span class="order-status ${statusClass(o.status)}">${statusLabel(o.status)}</span>
+        </div>
+        <button class="btn-del-order" onclick="deleteOrder(${o.id})" title="Eliminar"><i class="fas fa-trash"></i></button>
+      </div>
+      <div class="aoc-user" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:0.82rem;">
+        <span class="role-tag role-tag-${o.role}">${o.role==='alumno'?'🎓 Alumno':'👨‍🏫 Maestro'}</span>
+        <b>${o.user}</b> · <span style="color:var(--muted)">${o.control}</span>
+      </div>
+      <div class="aoc-items">${o.items.map(i=>`${i.emoji} ${i.name} ×${i.qty}`).join(' · ')}${o.notes?`<br><i style="font-size:0.75rem;color:var(--muted)">📝 ${o.notes}</i>`:''}</div>
+      <div class="aoc-footer">
+        <div><span class="aoc-total">$${o.total.toFixed(2)}</span>${o.discount>0?`<span style="font-size:0.72rem;color:#66bb6a;margin-left:6px">(-10% maestro)</span>`:''}</div>
+        <span class="aoc-payment">${formatPayment(o.payment)}</span>
+        <span class="order-date">${formatDate(o.date)}</span>
+        <select class="aoc-select" onchange="updateOrderStatus(${o.id},this.value)">
+          <option value="pending"   ${o.status==='pending'   ?'selected':''}>⏳ Preparando</option>
+          <option value="ready"     ${o.status==='ready'     ?'selected':''}>✅ Listo</option>
+          <option value="delivered" ${o.status==='delivered' ?'selected':''}>📦 Entregado</option>
+        </select>
+      </div>
+    </div>`).join('')
+    : '<div class="empty-state"><i class="fas fa-receipt"></i><p>No hay pedidos que mostrar</p></div>';
+}
+function updateOrderStatus(id,status) {
+  const o=orders.find(o=>o.id===id); if(o){ o.status=status; renderAdminOrders(); showToast(`Pedido #${id} → ${statusLabel(status)}`); }
+}
+function deleteOrder(id) {
+  if(!confirm(`¿Eliminar el pedido #${id}?`)) return;
+  orders=orders.filter(o=>o.id!==id); renderAdminOrders(); updateAdminStats(); showToast(`🗑️ Pedido #${id} eliminado`);
+}
+
+// ===== ADMIN: MENU =====
+function renderMenuAdminList() {
+  const el = document.getElementById('menuAdminList'); if(!el) return;
+  el.innerHTML = menuItems.map(item=>`
+    <div class="menu-admin-row">
+      <span class="mar-emoji">${item.emoji}</span>
+      <div class="mar-info">
+        <div class="mar-name">${item.name}</div>
+        <div class="mar-meta">${item.cat}${item.badge?` · <b>${item.badge}</b>`:''}</div>
+      </div>
+      <span class="mar-price">$${item.price.toFixed(2)}</span>
+      <div class="mar-actions">
+        <button class="btn-edit-item" onclick="openEditItem(${item.id})" title="Editar"><i class="fas fa-pen"></i></button>
+        <button class="btn-del-item"  onclick="deleteMenuItem(${item.id})" title="Eliminar"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>`).join('');
+}
+function addMenuItem() {
+  const name  = document.getElementById('newItemName').value.trim();
+  const desc  = document.getElementById('newItemDesc').value.trim();
+  const price = parseFloat(document.getElementById('newItemPrice').value);
+  const cat   = document.getElementById('newItemCat').value;
+  const emoji = document.getElementById('newItemEmoji').value.trim()||'🍽️';
+  const badge = document.getElementById('newItemBadge').value.trim()||undefined;
+  if(!name||isNaN(price)||price<=0){ alert('Completa nombre y precio'); return; }
+  const newId = Math.max(...menuItems.map(m=>m.id))+1;
+  menuItems.push({id:newId,name,emoji,desc:desc||`Platillo de ${cat}`,price,cat,...(badge&&{badge})});
+  ['newItemName','newItemDesc','newItemPrice','newItemEmoji','newItemBadge'].forEach(id=>{ document.getElementById(id).value=''; });
+  showToast(`✅ ${emoji} ${name} agregado`);
+  renderMenuAdminList(); renderMenu(); renderSpecials(); updateAdminStats();
+}
+function deleteMenuItem(id) {
+  const item=menuItems.find(m=>m.id===id); if(!item) return;
+  if(!confirm(`¿Eliminar "${item.name}" del menú?`)) return;
+  menuItems=menuItems.filter(m=>m.id!==id);
+  cart=cart.filter(c=>c.id!==id); updateCartBadge();
+  renderMenuAdminList(); renderMenu(); renderSpecials(); updateAdminStats();
+  showToast(`🗑️ ${item.emoji} ${item.name} eliminado`);
+}
+function openEditItem(id) {
+  const item=menuItems.find(m=>m.id===id); if(!item) return;
+  document.getElementById('editItemId').value         = id;
+  document.getElementById('editItemName').value       = item.name;
+  document.getElementById('editItemDescField').value  = item.desc;
+  document.getElementById('editItemPrice').value      = item.price;
+  document.getElementById('editItemEmojiField').value = item.emoji;
+  document.getElementById('editItemBadge').value      = item.badge||'';
+  document.getElementById('editItemModal').classList.add('show');
+  document.getElementById('editItemOverlay').classList.add('show');
+}
+function saveEditItem() {
+  const id    = parseInt(document.getElementById('editItemId').value);
+  const item  = menuItems.find(m=>m.id===id); if(!item) return;
+  const name  = document.getElementById('editItemName').value.trim();
+  const price = parseFloat(document.getElementById('editItemPrice').value);
+  if(!name||isNaN(price)||price<=0){ alert('Completa nombre y precio'); return; }
+  item.name  = name;
+  item.desc  = document.getElementById('editItemDescField').value.trim()||item.desc;
+  item.price = price;
+  item.emoji = document.getElementById('editItemEmojiField').value.trim()||item.emoji;
+  const badge = document.getElementById('editItemBadge').value.trim();
+  item.badge = badge||undefined;
+  closeEditModal(); renderMenuAdminList(); renderMenu(); renderSpecials();
+  showToast(`✏️ ${item.emoji} ${item.name} actualizado`);
+}
+function closeEditModal() {
+  document.getElementById('editItemModal').classList.remove('show');
+  document.getElementById('editItemOverlay').classList.remove('show');
+}
+
+// ===== ADMIN: BALANCE =====
+function rechargeBalance() {
+  const userKey = document.getElementById('rechargeUser').value.trim();
+  const amount  = parseFloat(document.getElementById('rechargeAmount').value);
+  const found   = USERS[userKey];
+  if(!found||found.role==='admin'){ alert('Usuario no encontrado'); return; }
+  if(isNaN(amount)||amount<=0){ alert('Monto inválido'); return; }
+  if(!balances[found.control]) balances[found.control]=found.balance;
+  balances[found.control] += amount;
+  saldoHistory.unshift({desc:'Recarga por administrador',amount,date:new Date(),control:found.control});
+  paymentsLog.unshift({user:found.name,control:found.control,method:'Recarga ITSCO',amount,date:new Date(),type:'recarga'});
+  showToast(`✅ Recarga de $${amount} a ${found.name}`);
+  document.getElementById('rechargeUser').value='';
+  document.getElementById('rechargeAmount').value='';
+  renderBalanceList(); renderPaymentsHistory();
+}
+function renderBalanceList() {
+  const el=document.getElementById('balanceList'); if(!el) return;
+  const users=Object.values(USERS).filter((u,i,arr)=>u.role!=='admin'&&arr.findIndex(x=>x.control===u.control)===i);
+  el.innerHTML=`<div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px">Saldos registrados:</div>`+
+    users.map(u=>`<div class="balance-row"><div><div style="font-weight:600;font-size:0.88rem">${u.name}</div><div style="font-size:0.72rem;color:var(--muted)">${u.control} · ${u.role}</div></div><span style="color:var(--primary);font-weight:700;font-size:1rem">$${(balances[u.control]??u.balance).toFixed(2)}</span></div>`).join('');
+}
+function renderPaymentsHistory() {
+  const el=document.getElementById('paymentsHistory'); if(!el) return;
+  el.innerHTML = paymentsLog.length
+    ? paymentsLog.map(p=>`<div class="payment-row"><div><div class="pr-user">${p.user}</div><div class="pr-method">${p.type==='recarga'?'💰 Recarga de saldo':formatPayment(p.method)}</div></div><span class="pr-amount">+$${p.amount.toFixed(2)}</span><span class="pr-date">${formatDate(p.date)}</span></div>`).join('')
+    : '<div class="empty-state"><i class="fas fa-credit-card"></i><p>Sin pagos registrados aún</p></div>';
+}
+
+// ===== ADMIN: REPORTS =====
+function renderChartBars() {
+  const el=document.getElementById('chartBars'); if(!el) return;
+  const cats=['Desayunos','Comidas','Bebidas','Snacks','Postres'];
+  const counts=cats.map(cat=>orders.reduce((s,o)=>s+o.items.filter(i=>i.cat===cat).reduce((a,b)=>a+b.qty,0),0));
+  const max=Math.max(...counts,1);
+  el.innerHTML=cats.map((cat,i)=>`<div class="chart-row"><span class="chart-label">${cat}</span><div class="chart-bar-wrap"><div class="chart-bar-fill" style="width:0%" data-w="${Math.round(counts[i]/max*100)}"></div></div><span class="chart-pct">${counts[i]}</span></div>`).join('');
+  setTimeout(()=>el.querySelectorAll('.chart-bar-fill').forEach(b=>b.style.width=b.dataset.w+'%'),200);
+}
+function renderChartPayments() {
+  const el=document.getElementById('chartPayments'); if(!el) return;
+  const methods=['efectivo','tarjeta','transferencia','saldo'];
+  const labels=['Efectivo 💵','Tarjeta 💳','Transferencia 📱','Saldo 💛'];
+  const counts=methods.map(m=>orders.filter(o=>o.payment===m).length);
+  const max=Math.max(...counts,1);
+  el.innerHTML=methods.map((m,i)=>`<div class="chart-row"><span class="chart-label" style="width:110px;font-size:0.73rem">${labels[i]}</span><div class="chart-bar-wrap"><div class="chart-bar-fill" style="width:0%;background:linear-gradient(90deg,#2196f3,#42a5f5)" data-w="${Math.round(counts[i]/max*100)}"></div></div><span class="chart-pct">${counts[i]}</span></div>`).join('');
+  setTimeout(()=>el.querySelectorAll('.chart-bar-fill').forEach(b=>b.style.width=b.dataset.w+'%'),200);
+}
+function renderTopItems() {
+  const el=document.getElementById('topItemsList'); if(!el) return;
+  const tally={};
+  orders.forEach(o=>o.items.forEach(i=>{ tally[i.id]=tally[i.id]||{name:i.name,emoji:i.emoji,count:0}; tally[i.id].count+=i.qty; }));
+  const sorted=Object.values(tally).sort((a,b)=>b.count-a.count).slice(0,5);
+  el.innerHTML=sorted.length
+    ? sorted.map((item,idx)=>`<div class="top-item-row"><span class="ti-rank">#${idx+1}</span><span class="ti-emoji">${item.emoji}</span><span class="ti-name">${item.name}</span><span class="ti-count">${item.count} pedido${item.count!==1?'s':''}</span></div>`).join('')
+    : '<div class="empty-state"><i class="fas fa-utensils"></i><p>Haz pedidos para ver estadísticas</p></div>';
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  let t=document.getElementById('toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#1a1a22;border:1px solid rgba(255,107,53,0.4);color:#f0ede8;padding:12px 20px;border-radius:12px;font-size:0.88rem;z-index:300;transition:transform 0.3s ease;box-shadow:0 8px 32px rgba(0,0,0,0.5);white-space:nowrap;'; document.body.appendChild(t); }
+  t.textContent=msg; t.style.transform='translateX(-50%) translateY(0)';
+  clearTimeout(t._timer); t._timer=setTimeout(()=>{ t.style.transform='translateX(-50%) translateY(80px)'; },2500);
+}
+
+// ===== INIT =====
+showPortals();
